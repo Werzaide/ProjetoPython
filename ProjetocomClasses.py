@@ -63,8 +63,15 @@ class Database:
         city_entry = tk.Entry(new_user_window)
         city_entry.pack(side=tk.TOP, padx=10, pady=10)
         
+        def validate_input(new_text):
+            if new_text.isdigit() or new_text == "":
+                return True
+            else:
+                return False
+
         def insert_user():
             rfid = rfid_entry.get()
+            
             # Verifica se o RFID já existe na tabela de users
             db = sqlite3.connect('database.db')
             c = db.cursor()
@@ -79,6 +86,10 @@ class Database:
                 db.close()
                 tk.messagebox.showinfo("Sucesso", "Utilizador adicionado com sucesso!")
                 new_user_window.destroy()
+
+        validation = new_user_window.register(validate_input)  # Regista a função de validação
+
+        rfid_entry.config(validate="key", validatecommand=(validation, '%P'))
 
         add_user_button = tk.Button(new_user_window, text="Adicionar utilizador", command=insert_user)
         add_user_button.pack(side=tk.TOP, padx=30, pady=20)
