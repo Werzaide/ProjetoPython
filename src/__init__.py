@@ -1,1 +1,1 @@
-"""Aplicação de previsão meteorológica."""
+"""RFID weather forecast application."""

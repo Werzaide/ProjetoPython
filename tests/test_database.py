@@ -14,7 +14,7 @@ class DatabaseTests(unittest.TestCase):
         self.db = Database(self.path)
         self.addCleanup(self.db.engine.dispose)
         with Session(self.db.engine) as session:
-            session.add(User(name="Utilizador de teste", rfid=1234, city="Aveiro"))
+            session.add(User(name="Test user", rfid=1234, city="Aveiro"))
             session.commit()
 
     def test_database_path(self):
@@ -22,13 +22,13 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.db.db_file, self.path)
 
     def test_existing_user(self):
-        self.assertEqual(self.db.authenticate(1234), ("Utilizador de teste", "Aveiro"))
+        self.assertEqual(self.db.authenticate(1234), ("Test user", "Aveiro"))
 
     def test_unknown_user(self):
         self.assertEqual(self.db.authenticate(9876), (None, None))
 
     def test_string_input(self):
-        self.assertEqual(self.db.authenticate("1234"), ("Utilizador de teste", "Aveiro"))
+        self.assertEqual(self.db.authenticate("1234"), ("Test user", "Aveiro"))
 
 
 if __name__ == "__main__":

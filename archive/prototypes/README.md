@@ -1,3 +1,5 @@
-# Protótipos históricos
+# Archived prototypes
 
-Versões originais e tentativas de testes do projeto académico. São preservadas para referência e não integram a aplicação principal nem a suite de testes atual. Podem depender da base de dados antiga, abrir janelas ao importar ou conter testes incompletos.
+Earlier versions and experimental tests from the academic project. These files are not part of the current application or test suite. Some depend on the old database, open a window on import or contain incomplete tests.
+
+Run the application from the repository root using `python -m src.weather_app`.

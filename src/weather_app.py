@@ -1,17 +1,15 @@
-import json
 import sqlite3
 from pathlib import Path
 from contextlib import closing
 import requests
 import tkinter as tk
 import tkinter.messagebox
-from tkinter import ttk
 from sqlalchemy import create_engine, Column, Integer, String
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-api = "https://api.ipma.pt/open-data/forecast/meteorology/cities/daily/"
-localidades = {
+API_URL = "https://api.ipma.pt/open-data/forecast/meteorology/cities/daily/"
+CITIES = {
     "Aveiro": 1010500,
     "Porto": 1131200,
     "Faro": 1210600,
@@ -29,7 +27,7 @@ class User(Base):
     city = Column(String)
     temp_min = Column(Integer)
     temp_max = Column(Integer)
-    precipita_prob = Column(Integer)
+    precipitation_probability = Column("precipita_prob", Integer)
 
 
 class Database:
@@ -37,7 +35,7 @@ class Database:
         self.db_file = Path(db_file).resolve()
         self.engine = create_engine(URL.create("sqlite", database=str(self.db_file)))
         Base.metadata.create_all(self.engine)
-    
+
     def authenticate(self, rfid):
         Session = sessionmaker(bind=self.engine)
         with Session() as session:
@@ -48,7 +46,7 @@ class Database:
 
         new_user_window = tk.Toplevel()
 
-        name_label = tk.Label(new_user_window, text="Nome:")
+        name_label = tk.Label(new_user_window, text="Name:")
         name_label.pack()
         name_entry = tk.Entry(new_user_window)
         name_entry.pack(side=tk.TOP, padx=10, pady=10)
@@ -58,44 +56,40 @@ class Database:
         rfid_entry = tk.Entry(new_user_window)
         rfid_entry.pack(side=tk.TOP, padx=10, pady=10)
 
-        city_label = tk.Label(new_user_window, text="Cidade:")
+        city_label = tk.Label(new_user_window, text="City:")
         city_label.pack()
         city_entry = tk.Entry(new_user_window)
         city_entry.pack(side=tk.TOP, padx=10, pady=10)
-        
+
         def validate_input(new_text):
-            if new_text.isdigit() or new_text == "":
-                return True
-            else:
-                return False
+            return new_text.isdigit() or new_text == ""
 
         def insert_user():
             rfid = rfid_entry.get()
-            
-            # Verifica se o RFID já existe na tabela de users
+
             with closing(sqlite3.connect(self.db_file)) as db:
                 c = db.cursor()
                 c.execute("SELECT COUNT(*) FROM users WHERE rfid = ?", (rfid,))
                 if c.fetchone()[0] > 0:
-                    tk.messagebox.showerror("Erro", "RFID já existe na base de dados.")
+                    tk.messagebox.showerror("Error", "This RFID code already exists.")
                     return
                 c.execute("INSERT INTO users (name, rfid, city) VALUES (?, ?, ?)",
                           (name_entry.get(), rfid, city_entry.get()))
                 db.commit()
-            tk.messagebox.showinfo("Sucesso", "Utilizador adicionado com sucesso!")
+            tk.messagebox.showinfo("Success", "User added.")
             new_user_window.destroy()
 
-        validation = new_user_window.register(validate_input)  # Regista a função de validação
+        validation = new_user_window.register(validate_input)
 
         rfid_entry.config(validate="key", validatecommand=(validation, '%P'))
 
-        add_user_button = tk.Button(new_user_window, text="Adicionar utilizador", command=insert_user)
+        add_user_button = tk.Button(new_user_window, text="Add user", command=insert_user)
         add_user_button.pack(side=tk.TOP, padx=30, pady=20)
 
     def update_user(self):
         update_user_window = tk.Toplevel()
 
-        rfid_label = tk.Label(update_user_window, text="RFID do utilizador:")
+        rfid_label = tk.Label(update_user_window, text="User RFID:")
         rfid_label.pack()
         rfid_entry = tk.Entry(update_user_window)
         rfid_entry.pack(side=tk.TOP, padx=10, pady=10)
@@ -109,26 +103,25 @@ class Database:
                 update_user_window.destroy()
                 self.edit_user_data(user)
             else:
-                tk.messagebox.showerror("Erro", "Utilizador não encontrado na base de dados.")
+                tk.messagebox.showerror("Error", "User not found.")
 
-        verify_button = tk.Button(update_user_window, text="Verificar", command=verify_user)
+        verify_button = tk.Button(update_user_window, text="Verify", command=verify_user)
         verify_button.pack(side=tk.TOP, padx=30, pady=20)
 
     def edit_user_data(self, user):
         edit_user_window = tk.Toplevel()
 
-        name_label = tk.Label(edit_user_window, text="Novo Nome:")
+        name_label = tk.Label(edit_user_window, text="New name:")
         name_label.pack()
         name_entry = tk.Entry(edit_user_window)
         name_entry.pack(side=tk.TOP, padx=10, pady=10)
 
-        city_label = tk.Label(edit_user_window, text="Nova Cidade:")
+        city_label = tk.Label(edit_user_window, text="New city:")
         city_label.pack()
         city_entry = tk.Entry(edit_user_window)
         city_entry.pack(side=tk.TOP, padx=10, pady=10)
 
         def save_user():
-            # Conecta-se à database e atualiza os dados do utilizador
             Session = sessionmaker(bind=self.engine)
             session = Session()
             user_to_update = session.query(User).get(user.id)
@@ -137,9 +130,9 @@ class Database:
             session.commit()
             session.close()
             edit_user_window.destroy()
-            tk.messagebox.showinfo("Sucesso", "Dados do utilizador atualizados com sucesso!")
-        
-        save_user_button = tk.Button(edit_user_window, text="Guardar Alterações", command=save_user)
+            tk.messagebox.showinfo("Success", "User details updated.")
+
+        save_user_button = tk.Button(edit_user_window, text="Save changes", command=save_user)
         save_user_button.pack(side=tk.TOP, padx=30, pady=20)
 
     def update_database(self):
@@ -147,16 +140,15 @@ class Database:
         conn = sqlite3.connect(self.db_file)
         c = conn.cursor()
 
-        # Atualiza os dados da tabela de utilizadores
-        for city, id in localidades.items():
-            url = api + str(id)
-            response = requests.get(url)
+        for city, city_id in CITIES.items():
+            url = API_URL + str(city_id)
+            response = requests.get(url, timeout=10)
             if response.status_code == 200:
                 data = response.json()
                 temp_min = data['data'][0]['tMin']
                 temp_max = data['data'][0]['tMax']
-                precipita_prob = data['data'][0]['precipitaProb']
-                c.execute("UPDATE users SET temp_min = ?, temp_max = ?, precipita_prob = ? WHERE city = ?", (temp_min, temp_max, precipita_prob, city))
+                precipitation_probability = data['data'][0]['precipitaProb']
+                c.execute("UPDATE users SET temp_min = ?, temp_max = ?, precipita_prob = ? WHERE city = ?", (temp_min, temp_max, precipitation_probability, city))
 
         conn.commit()
         conn.close()
@@ -166,8 +158,8 @@ class WeatherAPI:
         self.api = api
 
     def get_weather(self, city):
-        url = self.api + str(localidades[city])
-        response = requests.get(url)
+        url = self.api + str(CITIES[city])
+        response = requests.get(url, timeout=10)
         if response.status_code == 200:
             data = response.json()
             return data
@@ -178,52 +170,44 @@ class WeatherAPI:
 class WeatherApp:
     def __init__(self, database):
         self.database = database
-        self.weather_api = WeatherAPI(api)
+        self.weather_api = WeatherAPI(API_URL)
         self.root = tk.Tk()
-        self.root.title("Previsão Meteorológica")
+        self.root.title("Weather forecast")
 
-        #self.root.title("Previsão Meteorológica")
 
-        # Cria o frame que contém o campo de RFID
         rfid_frame = tk.Frame(self.root)
         rfid_frame.pack(side=tk.TOP, padx=20, pady=20)
 
-        # Cria o label e o entry do campo de RFID
-        self.rfid_label = tk.Label(rfid_frame, text="Passe o seu cartão:")
+        self.rfid_label = tk.Label(rfid_frame, text="Scan your card:")
         self.rfid_label.pack(side=tk.LEFT)
 
         self.rfid_entry = tk.Entry(rfid_frame)
         self.rfid_entry.pack()
 
-        # Adiciona o bind na tecla Enter do widget Entry
         self.rfid_entry.bind('<Return>', lambda event: self.display_weather())
 
-        # Cria o botão para exibir a previsão meteorológica
         button_frame = tk.Frame(self.root)
         button_frame.pack(side=tk.TOP, padx=10, pady=10)
 
-        display_button = tk.Button(button_frame, text="Exibir previsão meteorológica", command=self.display_weather)
+        display_button = tk.Button(button_frame, text="Show forecast", command=self.display_weather)
         display_button.pack(side=tk.TOP, padx=10, pady=10)
-        
-        # Cria um botão para adicionar um novo utilizador
+
         add_user_button_frame = tk.Frame(self.root)
         add_user_button_frame.pack(side=tk.TOP, padx=10, pady=10)
-        
-        add_user_button = tk.Button(add_user_button_frame, text="Adicionar Utilizador", command=self.database.add_user)
+
+        add_user_button = tk.Button(add_user_button_frame, text="Add user", command=self.database.add_user)
         add_user_button.pack()
-        
-        # Cria o botão para atualizar a database
+
         update_button_frame = tk.Frame(self.root)
         update_button_frame.pack(side=tk.TOP, padx=10, pady=10)
 
-        update_button = tk.Button(update_button_frame, text="Atualizar database", command=self.update_database)
+        update_button = tk.Button(update_button_frame, text="Refresh stored forecasts", command=self.update_database)
         update_button.pack()
-        
-        # Cria o botão para atualizar o utilizador
+
         update_user_button_frame = tk.Frame(self.root)
         update_user_button_frame.pack(side=tk.TOP, padx=10, pady=10)
-        
-        update_user_button = tk.Button(update_user_button_frame, text="Atualizar dados do utilizador", command=self.database.update_user)
+
+        update_user_button = tk.Button(update_user_button_frame, text="Update user", command=self.database.update_user)
         update_user_button.pack()
         if self.root:
             self.root.mainloop()
@@ -232,25 +216,24 @@ class WeatherApp:
         rfid = self.rfid_entry.get()
         name, city = self.database.authenticate(rfid)
         if name and city:
-            if city in localidades:
+            if city in CITIES:
                 data = self.weather_api.get_weather(city)
                 if data:
                     self.rfid_entry.delete(0, tk.END)
-                    # Exibe os dados da previsão meteorológica
-                    tk.messagebox.showinfo("Previsão Meteorológica", f"Olá, {name}!\n\nPrevisão para {city}:\n"
-                                                                    f"Temperatura mínima: {data['data'][0]['tMin']}°C\n"
-                                                                    f"Temperatura máxima: {data['data'][0]['tMax']}°C\n"
-                                                                    f"Probabilidade de precipitação: {data['data'][0]['precipitaProb']}%")
-                    
+                    tk.messagebox.showinfo("Weather forecast", f"Hello, {name}!\n\nForecast for {city}:\n"
+                                                                    f"Minimum temperature: {data['data'][0]['tMin']}°C\n"
+                                                                    f"Maximum temperature: {data['data'][0]['tMax']}°C\n"
+                                                                    f"Precipitation probability: {data['data'][0]['precipitaProb']}%")
+
                 else:
                     self.rfid_entry.delete(0, tk.END)
-                    tk.messagebox.showerror("Erro", "Falha ao obter dados da previsão meteorológica.")
+                    tk.messagebox.showerror("Error", "Could not retrieve the weather forecast.")
             else:
                 self.rfid_entry.delete(0, tk.END)
-                tk.messagebox.showerror("Erro", "Não é possível mostrar a previsão da sua cidade.")
+                tk.messagebox.showerror("Error", "Forecast unavailable for your city.")
         else:
             self.rfid_entry.delete(0, tk.END)
-            tk.messagebox.showerror("Erro", "Utilizador não autenticado.")
+            tk.messagebox.showerror("Error", "RFID code not recognized.")
 
     def update_database(self):
         self.database.update_database()

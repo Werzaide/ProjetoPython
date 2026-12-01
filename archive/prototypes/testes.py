@@ -6,7 +6,7 @@ import unittest
 class Database:
     def __init__(self, db_file):
         self.engine = create_engine(f'sqlite:///database.db')
-    
+
     def authenticate(self, rfid):
         Session = sessionmaker(bind=self.engine)
         session = Session()
@@ -16,8 +16,7 @@ class Database:
         else:
             return None, None
 
-# Função para verificar se o RFID está na base de dados
-def verificar_rfid(rfid):
+def verify_rfid(rfid):
     db = Database('database.db')
     name, city = db.authenticate(rfid)
     if name and city:
@@ -25,20 +24,18 @@ def verificar_rfid(rfid):
     else:
         return False
 
-# Classe de teste unitário
 class TestRFID(unittest.TestCase):
-    # Teste para verificar se o RFID 313 está na base de dados
-    def teste_rfid_existente(self):
+    # Check an existing RFID code.
+    def test_existing_rfid(self):
         rfid = 313
-        resultado = verificar_rfid(rfid)
-        self.assertTrue(resultado)
+        result = verify_rfid(rfid)
+        self.assertTrue(result)
 
-    # Teste para verificar se um RFID inexistente está na base de dados
-    def teste_rfid_não_existente(self):
+    # Check an unknown RFID code.
+    def test_unknown_rfid(self):
         rfid = 999
-        resultado = verificar_rfid(rfid)
-        self.assertFalse(resultado)
+        result = verify_rfid(rfid)
+        self.assertFalse(result)
 
-# Executar os testes
 if __name__ == '__main__':
     unittest.main()
